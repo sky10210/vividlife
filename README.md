@@ -18,6 +18,14 @@ Open the local Vite URL. The classroom gate asks for the shared password and rem
 
 `npm run build` typechecks, writes a static site to `dist/`, and encrypts the application JavaScript, the stylesheet, and the teacher PowerPoint into `dist/gate-payload.json`. The page that `dist/` serves does not include the lesson text in the clear. Open `dist/index.html` in Chrome, Edge, or Firefox from the folder itself. Serve that folder only when a phone on the same network should open it. No server, no API key, and no student record leaves the browser.
 
+## Host the sealed folder
+
+Publish the contents of `dist/`, not this repository root. The root `index.html` is the Vite source entry and loads `/src/main.tsx`.
+
+The sealed folder is ordinary static files: `index.html`, `gate.js`, `gate-payload.json`, font files under `assets/`, `favicon.svg`, and the teacher deck inside the encrypted payload. The host only has to serve those files and run JavaScript. This build does not call WordPress, a payment API, or a store.
+
+Paths in the sealed page are relative to that folder (`assets/...`, `favicon.svg`, `gate-payload.json`). Vite stays on its default root base during the build. The seal step rewrites `/assets/` to `assets/`, so the script and stylesheet resolve from the page rather than from the domain root. A base of `/vividlife/` would pin the files to one prefix. The same folder works at a site root or in a subdirectory, including `https://<user>.github.io/vividlife/` and a directory on a host that can serve static files. Open `index.html` in that folder.
+
 Use a fictional first name. Do not type a Social Security number, a real bank login, or another person’s information.
 
 ## What a year includes
