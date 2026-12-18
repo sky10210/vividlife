@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html, body { margin: 0; background: transparent; }
+    .logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 18px;
+      position: relative;
+      background: linear-gradient(135deg, #2563EB, #22D3EE);
+      flex: none;
+    }
+    .logo:before {
+      content: "";
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-left: 5px solid #fff;
+      border-bottom: 5px solid #fff;
+      transform: rotate(-45deg);
+      border-radius: 4px;
+      top: 8px;
+      left: 9px;
+    }
+    .logo:after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-left: 4px solid #fff;
+      border-bottom: 4px solid #fff;
+      transform: rotate(-45deg);
+      border-radius: 3px;
+      top: 16px;
+      left: 17px;
+      opacity: .96;
+    }
+  </style>
+</head>
+<body>
+  <div class="logo" id="logo"></div>
+</body>
+</html>

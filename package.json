@@ -1,0 +1,36 @@
+{
+  "name": "vividlife",
+  "private": true,
+  "version": "0.1.0",
+  "description": "VividLife: The Real World Simulator (VL-LIFE-001-INTERACTIVE) — category path, capstone, certificate PDF, and teacher companion.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/run-bundled.mjs seal-entry.ts",
+    "preview": "vite preview",
+    "test": "vitest run && node scripts/run-bundled.mjs check-seal-entry.ts"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.2.5",
+    "@fontsource/poppins": "5.2.5",
+    "@pdf-lib/fontkit": "1.1.1",
+    "pdf-lib": "1.17.1",
+    "qrcode": "1.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.3.0",
+    "@types/qrcode": "1.5.5",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "@vitejs/plugin-react": "4.7.0",
+    "jsdom": "26.1.0",
+    "playwright-core": "^1.66.0",
+    "pptxgenjs": "3.12.0",
+    "typescript": "5.9.2",
+    "vite": "6.3.5",
+    "vitest": "3.2.4"
+  }
+}
