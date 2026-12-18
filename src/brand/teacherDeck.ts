@@ -1,4 +1,4 @@
-const DECK_PATH = "/teacher-resources/VL-LIFE-001-teacher-companion.pptx";
+const DECK_PATH = "teacher-resources/VL-LIFE-001-teacher-companion.pptx";
 
 declare global {
   interface Window {
