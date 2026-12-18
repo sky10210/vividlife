@@ -1,0 +1,34 @@
+name: Publish classroom site
+
+on:
+  push:
+    branches:
+      - cursor/vividlife-site-a0d9
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: vividlife-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage sealed files
+        run: |
+          mkdir -p _site
+          tar --exclude=.git --exclude=_site -cf - . | tar -C _site -xf -
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
