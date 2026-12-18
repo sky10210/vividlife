@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { pageBaseHref } from "../teacher/classroomLink";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { classPageUrl, ensureClassCode, pageBaseHref, replaceClassCode, TEACHER_DESK_KEY } from "../teacher/classroomLink";
 import { readTeacherProfile, type TeacherProfile } from "../teacher/profile";
 import { ClassroomTimer } from "./ClassroomTimer";
 import { SharePanel } from "./SharePanel";
@@ -10,7 +10,9 @@ import { downloadCertificate, downloadReport } from "../brand/download";
 import { defaultAssignment, formatAssignment, paceLabel } from "../learn/progress";
 import { PACES, PATH_UNITS } from "../learn/units";
 import { teacherDeckHref } from "../brand/teacherDeck";
-import { BrandLockup } from "./BrandLockup";
+import { acceptsPassword } from "../gate/crypto";
+import { verifier } from "../gate/verifier";
+import { SiteHeader } from "./SiteHeader";
 import type { Assignment, GameState, PaceId } from "../sim/types";
 import { buildDemoClass, previewSeed, type SeedPreview } from "../teacher/demoClass";
 import {
@@ -25,22 +27,14 @@ import {
 } from "../teacher/roster";
 import { monthName } from "./format";
 
-type TeacherTab = "roster" | "mastery" | "crosswalk" | "seed" | "assignment";
-
-const TABS: { id: TeacherTab; label: string }[] = [
-  { id: "roster", label: "Roster" },
-  { id: "mastery", label: "Mastery" },
-  { id: "crosswalk", label: "Standards crosswalk" },
-  { id: "seed", label: "Seed and answer key" },
-  { id: "assignment", label: "Assignment" },
-];
-
-export function TeacherView({ onBack }: { onBack: () => void }) {
+export function TeacherView({ onBack, onOpenStudent }: { onBack: () => void; onOpenStudent: (classCode: string) => void }) {
   const [profile, setProfile] = useState<TeacherProfile | null>(() => readTeacherProfile());
   const [editing, setEditing] = useState(() => readTeacherProfile() === null);
-  const [baseHref, setBaseHref] = useState(pageBaseHref);
-  const [shareSeed, setShareSeed] = useState(() => readTeacherProfile()?.seed ?? "");
-  const [tab, setTab] = useState<TeacherTab>("roster");
+  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(TEACHER_DESK_KEY) === "open");
+  const [classCode, setClassCode] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [more, setMore] = useState(false);
   const [raw, setRaw] = useState("");
   const [roster, setRoster] = useState<RosterLoad | null>(null);
   const [selected, setSelected] = useState(0);
@@ -52,13 +46,39 @@ export function TeacherView({ onBack }: { onBack: () => void }) {
   const crosswalk = useMemo(() => standardsCrosswalk(), []);
   const learners = roster?.learners ?? [];
   const learner = learners[selected] ?? null;
+  const link = classCode ? classPageUrl(pageBaseHref(), classCode) : "";
+
+  useEffect(() => {
+    if (!unlocked) return;
+    setClassCode((current) => current || ensureClassCode());
+  }, [unlocked]);
+
+  async function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("access") ?? "");
+    setChecking(true);
+    const ok = await acceptsPassword(value, verifier);
+    setChecking(false);
+    if (!ok) {
+      setCodeError("That access code did not open the teacher screen.");
+      return;
+    }
+    sessionStorage.setItem(TEACHER_DESK_KEY, "open");
+    setCodeError("");
+    setUnlocked(true);
+  }
+
+  function lock() {
+    sessionStorage.removeItem(TEACHER_DESK_KEY);
+    setUnlocked(false);
+    setMore(false);
+  }
 
   function inspect(text: string) {
     const loaded = loadRoster(text);
     setRoster(loaded);
     setSelected(0);
     setRaw(text);
-    setTab("roster");
   }
 
   function loadDemo() {
@@ -81,183 +101,200 @@ export function TeacherView({ onBack }: { onBack: () => void }) {
   return (
     <div data-testid="teacher-view">
       <a className="skip" href="#teacher-main">Skip to content</a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <BrandLockup tone="on-navy" product="Teacher view" />
-          <div className="top-actions">
-            {profile && !editing && <p className="teacher-banner">Welcome back, {profile.name}</p>}
-            <button type="button" className="btn ghost small" onClick={onBack}>Back</button>
-          </div>
-        </div>
-      </header>
+      <SiteHeader product="Teacher">
+        {unlocked && <button type="button" className="btn ghost small" onClick={lock}>Lock</button>}
+        <button type="button" className="btn ghost small" onClick={onBack}>Back</button>
+      </SiteHeader>
       <main className="page" id="teacher-main">
-        <ClassroomTimer />
-        <TeacherSession
-          profile={profile}
-          editing={editing}
-          onEditing={setEditing}
-          onChange={(next) => {
-            setProfile(next);
-            if (next?.seed) setShareSeed(next.seed);
-          }}
-        />
-        <SharePanel baseHref={baseHref} onBaseHref={setBaseHref} seed={shareSeed} onSeed={setShareSeed} />
-        <p className="callout">
-          <strong>Local classroom demo.</strong> Save codes stay in this browser. Nothing is uploaded, and this view does not store a class roster on a server. Use fictional names only. Do not paste a real student record.
-        </p>
-        <div className="tablist" role="tablist" aria-label="Teacher tools">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="btn ghost small"
-              role="tab"
-              id={`teacher-tab-${item.id}`}
-              aria-selected={tab === item.id}
-              aria-controls={`teacher-panel-${item.id}`}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {busy && <p role="status">{busy}</p>}
-        {tab === "roster" && (
-          <section role="tabpanel" id="teacher-panel-roster" aria-labelledby="teacher-tab-roster" data-testid="teacher-roster">
-            <h1>Save-code inspector</h1>
-            <p>Paste one or more <code>VL1.</code> codes, or load the built-in fictional class. The list stays in the order you pasted. It is not ranked by wealth or by score.</p>
-            {learners.length === 0 ? (
-              <label className="field">
-                <span>Student save codes</span>
-                <textarea value={raw} onChange={(event) => setRaw(event.target.value)} rows={5} aria-label="Student save codes" placeholder="VL1.…" />
+        {!unlocked ? (
+          <section className="card access-card" data-testid="teacher-access">
+            <p className="eyebrow">Teacher</p>
+            <h1>Teacher access</h1>
+            <p>Enter the teacher access code. It opens one class link and a QR code you can show or print. Students use that link. They do not use this screen.</p>
+            <form onSubmit={(event) => void unlock(event)}>
+              <label className="field" htmlFor="teacher-access-code">
+                <span>Teacher access code</span>
+                <input
+                  id="teacher-access-code"
+                  name="access"
+                  aria-label="Teacher access code"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  required
+                />
               </label>
-            ) : (
-              <details>
-                <summary>Show or replace the pasted codes</summary>
+              <button className="btn primary" type="submit" disabled={checking}>{checking ? "Checking…" : "Open class link"}</button>
+              <p className="gate-error" role="alert">{codeError}</p>
+            </form>
+          </section>
+        ) : (
+          <>
+            <header className="hero hero-compact">
+              <p className="kicker">One class</p>
+              <h1>Your class link</h1>
+              <p>Copy the link or show the QR code. Scanning it opens the student lesson for this class.</p>
+              {classCode && <p className="class-code" data-testid="class-code">{classCode}</p>}
+            </header>
+            <div className="desk-grid">
+              {link ? <SharePanel link={link} /> : <p role="status">Preparing the class link…</p>}
+              <div>
+                <ClassroomTimer />
+                {link && (
+                  <p>
+                    <button type="button" className="btn primary" onClick={() => onOpenStudent(classCode)}>Open the student lesson</button>
+                  </p>
+                )}
+              </div>
+            </div>
+            <section className="card results-panel" data-testid="teacher-roster">
+              <p className="eyebrow">Results</p>
+              <h2>Class results</h2>
+              <p>
+                <strong>Local classroom demo.</strong> Paste one or more <code>VL1.</code> save codes, or load the fictional class. The list stays in the order you pasted. It is not ranked by wealth or by score. Nothing is uploaded.
+              </p>
+              {learners.length === 0 ? (
                 <label className="field">
                   <span>Student save codes</span>
-                  <textarea value={raw} onChange={(event) => setRaw(event.target.value)} rows={4} aria-label="Student save codes" />
+                  <textarea value={raw} onChange={(event) => setRaw(event.target.value)} rows={4} aria-label="Student save codes" placeholder="VL1.…" />
                 </label>
-              </details>
-            )}
-            <div className="actions">
-              <button type="button" className="btn primary" onClick={() => inspect(raw)}>Inspect save codes</button>
-              <button type="button" className="btn ghost" onClick={loadDemo}>Load fictional demo class</button>
-              <button type="button" className="btn ghost" onClick={() => downloadCsv(gradebookCsv(learners))} disabled={learners.length === 0}>
-                Download gradebook CSV
-              </button>
-              <a className="btn ghost" href={teacherDeckHref()} download="VL-LIFE-001-teacher-companion.pptx">
-                Download teacher PowerPoint
-              </a>
-            </div>
-            {roster && roster.errors.length > 0 && (
-              <div role="alert">
-                {roster.errors.map((error) => (
-                  <p key={`${error.index}-${error.message}`}>{error.index === 0 ? error.message : `Code ${error.index}: ${error.message}`}</p>
-                ))}
+              ) : (
+                <details>
+                  <summary>Show or replace the pasted codes</summary>
+                  <label className="field">
+                    <span>Student save codes</span>
+                    <textarea value={raw} onChange={(event) => setRaw(event.target.value)} rows={4} aria-label="Student save codes" />
+                  </label>
+                </details>
+              )}
+              <div className="actions">
+                <button type="button" className="btn primary" onClick={() => inspect(raw)}>Inspect save codes</button>
+                <button type="button" className="btn ghost" onClick={loadDemo}>Load fictional demo class</button>
+                <button type="button" className="btn ghost" onClick={() => downloadCsv(gradebookCsv(learners))} disabled={learners.length === 0}>
+                  Download gradebook CSV
+                </button>
               </div>
-            )}
-            {learners.length > 0 && (
-              <>
-                <ul className="roster">
-                  {learners.map((item, index) => (
-                    <li key={`${item.learner}-${item.seed}-${index}`}>
-                      <button type="button" className="choice" aria-pressed={index === selected} onClick={() => setSelected(index)}>
-                        <span>
-                          <strong>{item.learner}</strong>
-                          <span className="muted">{item.block} · {item.mode} · Month {item.monthReached}{item.complete ? " · Complete" : " · In progress"}</span>
-                          <span className="muted">Mastery {item.masteryEarned}/{item.masteryMax} · {item.achievement}</span>
-                          <span className="muted">Verification {item.verificationId || "Not issued yet"}</span>
-                          <span className="muted" data-testid={index === 0 ? "teacher-duration" : undefined}>Active {item.activeLabel} · categories {item.categoryLabel} · capstone {item.capstoneLabel}</span>
-                        </span>
-                      </button>
-                    </li>
+              {busy && <p role="status">{busy}</p>}
+              {roster && roster.errors.length > 0 && (
+                <div role="alert">
+                  {roster.errors.map((error) => (
+                    <p key={`${error.index}-${error.message}`}>{error.index === 0 ? error.message : `Code ${error.index}: ${error.message}`}</p>
                   ))}
-                </ul>
-                {learner && <LearnerDetail learner={learner} state={roster?.states[selected] ?? null} />}
-              </>
-            )}
-          </section>
-        )}
-        {tab === "mastery" && (
-          <section role="tabpanel" id="teacher-panel-mastery" aria-labelledby="teacher-tab-mastery" data-testid="teacher-mastery">
-            <h1>Checkpoint mastery</h1>
-            <p>Points come from checkpoints only. Account balances are not shown here and are not used to order the class.</p>
-            {learners.length === 0 ? (
-              <p>Inspect a roster first. The mastery tables use those fictional or imported learners.</p>
-            ) : (
-              <>
-                <RollupTable caption="Class mastery by national standard domain" rows={masteryByStandard(learners)} />
-                <RollupTable caption="Class mastery by VividLessons unit" rows={masteryByUnit(learners)} />
-                <p className="muted">A checkpoint tagged to two domains is counted in both totals. Learners who never saw a checkpoint are not in that row.</p>
-              </>
-            )}
-          </section>
-        )}
-        {tab === "crosswalk" && (
-          <section role="tabpanel" id="teacher-panel-crosswalk" aria-labelledby="teacher-tab-crosswalk" data-testid="teacher-crosswalk">
-            <h1>Standards crosswalk</h1>
-            <p>{crosswalk.source}. Tags show alignment for this course. They do not mean every indicator in the full document is scored.</p>
-            <div className="callout warn">
-              <p><strong>Coverage gap.</strong> {crosswalk.gaps.map((gap) => `${gap.title}: ${gap.status}. ${gap.note}`).join(" ")}</p>
-            </div>
-            <CrosswalkTable caption="National standard domains" groups={crosswalk.domains} />
-            <CrosswalkTable caption="VividLessons units" groups={crosswalk.units} />
-          </section>
-        )}
-        {tab === "seed" && (
-          <section role="tabpanel" id="teacher-panel-seed" aria-labelledby="teacher-tab-seed" data-testid="teacher-seed">
-            <h1>Classroom seed</h1>
-            <p>Students who type this exact seed share the same event shuffle. A job, a home, or a car still changes which events can apply. The seed does not store names.</p>
-            <div className="field-row">
-              <label className="field">
-                <span>Class block</span>
-                <input value={block} onChange={(event) => setBlock(event.target.value)} />
-              </label>
-              <label className="field">
-                <span>Term</span>
-                <input value={term} onChange={(event) => setTerm(event.target.value)} />
-              </label>
-            </div>
-            <p>Share this seed: <strong className="code">{seed}</strong></p>
-            <div className="actions">
-              <button type="button" className="btn ghost" onClick={() => void navigator.clipboard?.writeText(seed)}>Copy seed</button>
-              <button type="button" className="btn primary" onClick={showPreview}>Preview events for one example setup</button>
-            </div>
-            {preview && preview.seed === seed && (
-              <div className="card">
-                <h2>Example year for the parks offer, a roommate, transit, and a card</h2>
-                <p>Quiet months with no event: {preview.quietMonths.map((month) => monthName(month)).join(", ")}.</p>
-                <ul>
-                  {preview.events.map((event) => (
-                    <li key={`${event.month}-${event.title}`}>{monthName(event.month)}: {event.title}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <details className="card">
-              <summary>Answer key and worked examples</summary>
-              <p>This panel is for the teacher view. Checkpoint choices are still shuffled for students, and the student screens do not mark an option as correct.</p>
-              {checkpointAnswerKey().map((row) => (
-                <article key={row.id}>
-                  <h3>{row.month > 0 ? `Month ${row.month}` : "Category"}: {row.title}</h3>
-                  <p className="muted">{row.unit} · {row.standards}</p>
-                  <p>{row.prompt}</p>
-                  <p><strong>Answer:</strong> {row.answer}</p>
-                  <p>{row.why}</p>
-                  <p><strong>{row.exampleTitle}</strong></p>
-                  <ol>
-                    {row.exampleSteps.map((step) => (
-                      <li key={step}>{step}</li>
+                </div>
+              )}
+              {learners.length > 0 && (
+                <>
+                  <ul className="roster">
+                    {learners.map((item, index) => (
+                      <li key={`${item.learner}-${item.seed}-${index}`}>
+                        <button type="button" className="choice" aria-pressed={index === selected} onClick={() => setSelected(index)}>
+                          <span>
+                            <strong>{item.learner}</strong>
+                            <span className="muted">{item.block} · {item.mode} · Month {item.monthReached}{item.complete ? " · Complete" : " · In progress"}</span>
+                            <span className="muted">Mastery {item.masteryEarned}/{item.masteryMax} · {item.achievement}</span>
+                            <span className="muted">Verification {item.verificationId || "Not issued yet"}</span>
+                            <span className="muted" data-testid={index === 0 ? "teacher-duration" : undefined}>Active {item.activeLabel} · categories {item.categoryLabel} · capstone {item.capstoneLabel}</span>
+                          </span>
+                        </button>
+                      </li>
                     ))}
-                  </ol>
-                </article>
-              ))}
-            </details>
-          </section>
+                  </ul>
+                  {learner && <LearnerDetail learner={learner} state={roster?.states[selected] ?? null} />}
+                  <RollupTable caption="Class mastery by national standard domain" rows={masteryByStandard(learners)} />
+                  <RollupTable caption="Class mastery by VividLessons unit" rows={masteryByUnit(learners)} />
+                </>
+              )}
+            </section>
+            <section className="card more-tools">
+              <h2>More class tools</h2>
+              <p>Answer key, standards, and assignment options stay out of the way until you ask for them.</p>
+              <button type="button" className="btn ghost" aria-expanded={more} onClick={() => setMore((open) => !open)}>
+                {more ? "Hide extra tools" : "More class tools"}
+              </button>
+              {more && (
+                <div className="more-body">
+                  <TeacherSession
+                    profile={profile}
+                    editing={editing}
+                    onEditing={setEditing}
+                    onChange={(next) => setProfile(next)}
+                  />
+                  <section data-testid="teacher-seed">
+                    <h2>Classroom seed</h2>
+                    <p>Students who open this class link share the event order for that code. This preview uses a block and term only as an example. The seed does not store names.</p>
+                    <div className="field-row">
+                      <label className="field">
+                        <span>Class block</span>
+                        <input value={block} onChange={(event) => setBlock(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>Term</span>
+                        <input value={term} onChange={(event) => setTerm(event.target.value)} />
+                      </label>
+                    </div>
+                    <p>Share this seed: <strong className="code">{seed}</strong></p>
+                    <div className="actions">
+                      <button type="button" className="btn ghost" onClick={() => void navigator.clipboard?.writeText(seed)}>Copy seed</button>
+                      <button type="button" className="btn primary" onClick={showPreview}>Preview events for one example setup</button>
+                    </div>
+                    {preview && preview.seed === seed && (
+                      <div className="card">
+                        <h3>Example year for the parks offer, a roommate, transit, and a card</h3>
+                        <p>Quiet months with no event: {preview.quietMonths.map((month) => monthName(month)).join(", ")}.</p>
+                        <ul>
+                          {preview.events.map((event) => (
+                            <li key={`${event.month}-${event.title}`}>{monthName(event.month)}: {event.title}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <details className="card">
+                      <summary>Answer key and worked examples</summary>
+                      <p>This panel is for the teacher view. Checkpoint choices are still shuffled for students, and the student screens do not mark an option as correct.</p>
+                      {checkpointAnswerKey().map((row) => (
+                        <article key={row.id}>
+                          <h3>{row.month > 0 ? `Month ${row.month}` : "Category"}: {row.title}</h3>
+                          <p className="muted">{row.unit} · {row.standards}</p>
+                          <p>{row.prompt}</p>
+                          <p><strong>Answer:</strong> {row.answer}</p>
+                          <p>{row.why}</p>
+                          <p><strong>{row.exampleTitle}</strong></p>
+                          <ol>
+                            {row.exampleSteps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                        </article>
+                      ))}
+                    </details>
+                  </section>
+                  <section data-testid="teacher-crosswalk">
+                    <h2>Standards crosswalk</h2>
+                    <p>{crosswalk.source}. Tags show alignment for this course. They do not mean every indicator in the full document is scored.</p>
+                    <div className="callout warn">
+                      <p><strong>Coverage gap.</strong> {crosswalk.gaps.map((gap) => `${gap.title}: ${gap.status}. ${gap.note}`).join(" ")}</p>
+                    </div>
+                    <CrosswalkTable caption="National standard domains" groups={crosswalk.domains} />
+                    <CrosswalkTable caption="VividLessons units" groups={crosswalk.units} />
+                  </section>
+                  <AssignmentPanel />
+                  <section className="card">
+                    <h2>Another class link</h2>
+                    <p>This replaces the QR code on this screen. A link you already printed still opens the student lesson for its own code.</p>
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => setClassCode(replaceClassCode())}
+                    >
+                      Create a different class link
+                    </button>
+                  </section>
+                </div>
+              )}
+            </section>
+            <p className="footer-note">{JOB_OFFERS_LABEL}. Wages and rates stay placeholders until Workbook v0.4. This teacher view is a local demo, not a gradebook server. Nothing here claims a measured purchase rate.</p>
+          </>
         )}
-        {tab === "assignment" && <AssignmentPanel />}
-        <p className="footer-note">{JOB_OFFERS_LABEL}. Wages and rates stay placeholders until Workbook v0.4. This teacher view is a local demo, not a gradebook server. Nothing here claims a measured purchase rate.</p>
       </main>
     </div>
   );
@@ -266,7 +303,7 @@ export function TeacherView({ onBack }: { onBack: () => void }) {
 function LearnerDetail({ learner, state }: { learner: LearnerReview; state: GameState | null }) {
   const [pdfError, setPdfError] = useState<string | null>(null);
   return (
-    <section className="card" aria-label={`${learner.learner} detail`}>
+    <section className="card nested-card" aria-label={`${learner.learner} detail`}>
       <h2>{learner.learner}</h2>
       <p>{learner.block} · {learner.mode} · seed {learner.seed} · {learner.complete ? "Year complete" : `In month ${learner.monthReached}`}</p>
       <p>Mastery {learner.masteryEarned} / {learner.masteryMax} ({learner.masteryPercent}%). Achievement {learner.achievement}. Verification {learner.verificationId || "not issued yet"}.</p>
@@ -413,8 +450,8 @@ function AssignmentPanel() {
   const [assignment, setAssignment] = useState<Assignment>(defaultAssignment());
   const code = formatAssignment(assignment);
   return (
-    <section role="tabpanel" id="teacher-panel-assignment" aria-labelledby="teacher-tab-assignment" data-testid="teacher-assignment">
-      <h1>Assignment</h1>
+    <section data-testid="teacher-assignment">
+      <h2>Assignment</h2>
       <p>Students paste this code on the Assignment step. It stays in the save. There is no class database and no account.</p>
       <p><strong className="code">{code}</strong></p>
       <p>{paceLabel(assignment.pace)}</p>
@@ -457,7 +494,7 @@ function AssignmentPanel() {
         <button type="button" className="btn ghost" onClick={() => setAssignment({ unitIds: [], capstone: true, pace: "extended" })}>Capstone only</button>
         <button type="button" className="btn primary" onClick={() => void navigator.clipboard?.writeText(code)}>Copy assignment code</button>
       </div>
-      <section className="card">
+      <section className="card nested-card">
         <h2>Teaching resources</h2>
         <p>The PowerPoint covers each category goal, how to navigate VividLife, the calculators, plain-language terms, timing, duration, and the certificate upload. It is not the Drive file named VL-LIFE-001-companion-v0.1.pptx.</p>
         <a className="btn primary" href={teacherDeckHref()} download="VL-LIFE-001-teacher-companion.pptx">Download VL-LIFE-001-teacher-companion.pptx</a>

@@ -52,7 +52,7 @@ export function GateScreen({ children }: { children: ReactNode }) {
           <p role="status">Opening the classroom…</p>
         ) : (
           <>
-            <p>Enter the classroom password to open the simulation.</p>
+            <p>Enter the classroom password. A class link opens the student lesson after this.</p>
             <form onSubmit={(event) => void onSubmit(event)}>
               <label className="field" htmlFor="gate-password">
                 <span>Classroom password</span>

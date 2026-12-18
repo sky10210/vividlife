@@ -2,24 +2,26 @@
   --navy: #0d1b2a;
   --blue-press: #1d4ed8;
   --cyan: #22d3ee;
-  --bg: #eff5fc;
+  --bg: #f8fafc;
   --surface: #ffffff;
   --ink: #102033;
-  --muted: #3b4c63;
-  --line: #d3e0ee;
+  --muted: #64748b;
+  --line: #e2e8f0;
   --red: #b42318;
-  --radius: 18px;
-  --shadow: 0 14px 36px rgba(13, 27, 42, 0.08);
+  --radius: 24px;
+  --shadow: 0 12px 30px rgba(13, 27, 42, 0.06);
   color-scheme: light;
-  font-family: Inter, "Segoe UI", sans-serif;
+  font-family: Poppins, "Segoe UI", sans-serif;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.65;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); }
 h1 {
-  font-family: Poppins, Inter, sans-serif;
-  line-height: 1.2;
+  font-family: Poppins, "Segoe UI", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
   margin: 18px 0 0.4rem;
 }
 p { margin: 0 0 0.75rem; }
@@ -40,7 +42,7 @@ button { cursor: pointer; }
 .field span { font-weight: 600; }
 .field input {
   width: 100%;
-  border: 1px solid #b7c8dc;
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 14px;
   background: #fff;
@@ -60,7 +62,7 @@ button { cursor: pointer; }
 .vl-brand { display: flex; gap: 12px; align-items: center; }
 .vl-brand-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vl-brand-name {
-  font-family: Poppins, Inter, sans-serif;
+  font-family: Poppins, "Segoe UI", sans-serif;
   font-weight: 900;
   font-size: 1.25rem;
   letter-spacing: -0.04em;
@@ -68,7 +70,7 @@ button { cursor: pointer; }
   color: #0d1b2a;
 }
 .vl-brand-tagline {
-  font-family: Poppins, Inter, sans-serif;
+  font-family: Poppins, "Segoe UI", sans-serif;
   font-weight: 900;
   font-size: 0.68rem;
   letter-spacing: 0.25em;

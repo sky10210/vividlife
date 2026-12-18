@@ -1,26 +1,16 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { classroomUrl } from "../teacher/classroomLink";
 
-export function SharePanel({
-  baseHref,
-  onBaseHref,
-  seed,
-  onSeed,
-}: {
-  baseHref: string;
-  onBaseHref: (value: string) => void;
-  seed: string;
-  onSeed: (value: string) => void;
-}) {
-  const link = classroomUrl(baseHref, seed);
+export function SharePanel({ link }: { link: string }) {
   const [svg, setSvg] = useState("");
   const [png, setPng] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancel = false;
     setError("");
+    setCopied(false);
     QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0D1B2A", light: "#FFFFFF" } })
       .then((nextSvg) => {
         if (!cancel) setSvg(nextSvg);
@@ -50,29 +40,39 @@ export function SharePanel({
   }
 
   return (
-    <section className="share-panel" aria-labelledby="share-title" data-testid="share-panel">
-      <h2 id="share-title">Student access</h2>
-      <p>Show this QR code or read the link. A seed keeps one class on the same event order. The code is a link, not a login.</p>
+    <section className="share-panel card" aria-labelledby="share-title" data-testid="share-panel">
+      <p className="eyebrow">Class link</p>
+      <h2 id="share-title">Show this to the class</h2>
+      <p>Students who open this link, or scan the QR code, start the lesson for this class. They do not see this teacher screen.</p>
       <label className="field">
-        <span>Classroom link</span>
-        <input value={baseHref} onChange={(event) => onBaseHref(event.target.value)} aria-label="Classroom link" spellCheck={false} />
-      </label>
-      <label className="field">
-        <span>Classroom seed</span>
-        <input value={seed} onChange={(event) => onSeed(event.target.value)} aria-label="Classroom seed" placeholder="Optional, such as a class code" spellCheck={false} />
+        <span>Unique class URL</span>
+        <input readOnly value={link} aria-label="Class link" spellCheck={false} />
       </label>
       <p className="share-link">
-        <a href={link}>{link}</a>
+        <a href={link} data-testid="class-link">{link}</a>
       </p>
       <div className="qr-frame">
         {svg ? (
-          <img alt="QR code for the classroom link" data-testid="classroom-qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />
+          <img alt="QR code for the class link" data-testid="classroom-qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />
         ) : (
           <p className="muted">Preparing the QR code…</p>
         )}
       </div>
       {error && <p role="alert">{error}</p>}
+      {copied && <p role="status">Class link copied.</p>}
       <div className="actions">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            void navigator.clipboard?.writeText(link).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            );
+          }}
+        >
+          Copy class link
+        </button>
         <button
           type="button"
           className="btn ghost"
@@ -92,6 +92,17 @@ export function SharePanel({
           onClick={() => download(svg, "image/svg+xml", "vividlife-classroom-qr.svg")}
         >
           Download QR code SVG
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            document.body.classList.add("printing-qr");
+            window.print();
+            window.setTimeout(() => document.body.classList.remove("printing-qr"), 500);
+          }}
+        >
+          Print QR code
         </button>
       </div>
     </section>

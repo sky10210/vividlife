@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { JOB_OFFERS_LABEL } from "../data/jobOffers";
-import { BrandLockup } from "./BrandLockup";
+import { SiteHeader } from "./SiteHeader";
 import { formatUtilization, utilizationBps } from "../domain/creditMath";
 import { SCORE_DISCLAIMER } from "../domain/score";
 import { exportSave } from "../sim/save";
@@ -78,24 +78,19 @@ export function PlayScreen({
   return (
     <div>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="topbar" ref={headerRef}>
-        <div className="topbar-inner">
-          <BrandLockup tone="on-navy" product="VividLife" />
-          <div className="top-actions">
-            <p>
-              {game.profile.firstName} {game.profile.lastName} · {game.profile.classBlock} · {modeLabel(game.profile.mode)}
-            </p>
-            <button type="button" className="btn ghost small" onClick={() => setCalc("paycheck")}>Calculators</button>
-            {onTeacher && (
-              <button type="button" className="btn ghost small" onClick={onTeacher}>
-                Teacher view
-              </button>
-            )}
-            <button type="button" className="btn ghost small" onClick={() => setSaveOpen(true)}>Save code</button>
-            <button type="button" className="btn ghost small" onClick={() => setRestartOpen(true)}>Restart</button>
-          </div>
-        </div>
-      </header>
+      <SiteHeader ref={headerRef} product="VividLife">
+        <p className="nav-meta">
+          {game.profile.firstName} {game.profile.lastName} · {game.profile.classBlock} · {modeLabel(game.profile.mode)}
+        </p>
+        <button type="button" className="btn ghost small" onClick={() => setCalc("paycheck")}>Calculators</button>
+        {onTeacher && (
+          <button type="button" className="btn ghost small" onClick={onTeacher}>
+            Teacher access
+          </button>
+        )}
+        <button type="button" className="btn ghost small" onClick={() => setSaveOpen(true)}>Save code</button>
+        <button type="button" className="btn ghost small" onClick={() => setRestartOpen(true)}>Restart</button>
+      </SiteHeader>
       <div className="shell">
       <div className="status" aria-label="Account snapshot">
         <p className="metric"><span>Checking</span><b><Balance cents={balanceOf(game, "checking")} kind="cash" /></b></p>
@@ -113,11 +108,6 @@ export function PlayScreen({
           <button type="button" className="linkish" onClick={() => setCalc("paycheck")}>
             Calculators
           </button>
-          {onTeacher && (
-            <button type="button" className="linkish" onClick={onTeacher}>
-              Teacher view
-            </button>
-          )}
         </nav>
         <main id="main">
           <h1>{game.phase === "complete" ? "Year complete" : monthName(game.month)}</h1>

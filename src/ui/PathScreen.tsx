@@ -10,7 +10,7 @@ import { practiceSpec, runPractice, type PracticeResult } from "../learn/practic
 import { parseMoneyToCents } from "../domain/money";
 import { reduce } from "../sim/game";
 import type { GameState } from "../sim/types";
-import { BrandLockup } from "./BrandLockup";
+import { SiteHeader } from "./SiteHeader";
 import { Calculators } from "./Calculators";
 import { modeLabel } from "./format";
 
@@ -42,21 +42,18 @@ export function PathScreen({
   return (
     <div data-testid="category-path">
       <a className="skip" href="#path-main">Skip to content</a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <BrandLockup tone="on-navy" product="VividLife" />
-          <div className="top-actions">
-            <p>{game.profile.firstName} {game.profile.lastName} · {modeLabel(game.profile.mode)}</p>
-            <button type="button" className="btn ghost small" onClick={onTeacher}>Teacher view</button>
-            <button type="button" className="btn ghost small" onClick={onRestart}>Restart</button>
-          </div>
-        </div>
-      </header>
+      <SiteHeader product="VividLife">
+        <p className="nav-meta">{game.profile.firstName} {game.profile.lastName} · {modeLabel(game.profile.mode)}</p>
+        <button type="button" className="btn ghost small" onClick={onTeacher}>Teacher access</button>
+        <button type="button" className="btn ghost small" onClick={onRestart}>Restart</button>
+      </SiteHeader>
       <main className="page" id="path-main">
-        <p className="kicker">{PRODUCT.sku}</p>
-        <h1>Learning path</h1>
-        <p>{assignmentSummary(game.path.assignment)}. {progress.done} of {progress.total} categories complete. Category score {score.earned}/{score.max}.</p>
-        <p className="muted">{ACTIVE_TIME_RULE}</p>
+        <header className="hero hero-compact">
+          <p className="kicker">{PRODUCT.sku}</p>
+          <h1>Learning path</h1>
+          <p>{assignmentSummary(game.path.assignment)}. {progress.done} of {progress.total} categories complete. Category score {score.earned}/{score.max}.</p>
+          <p>{ACTIVE_TIME_RULE}</p>
+        </header>
         {game.notice && <p className="callout bad" role="alert">{game.notice}</p>}
         {unit ? (
           <Lesson
@@ -75,20 +72,21 @@ export function PathScreen({
               const done = isUnitDone(game, id);
               return (
                 <li key={id}>
-                  <button type="button" className="choice" disabled={!unlocked} onClick={() => setUnitId(id)}>
+                  <button type="button" className="choice path-card" disabled={!unlocked} onClick={() => setUnitId(id)}>
                     <span>
-                      <strong>Unit {item.number}. {item.title}</strong>
+                      <span className="eyebrow">{String(item.number).padStart(2, "0")} / {done ? "Complete" : unlocked ? "Ready" : "Locked"}</span>
+                      <strong>{item.title}</strong>
                       <span className="muted">{item.goal}</span>
-                      <span className="muted">{done ? "Complete" : unlocked ? "Ready" : "Finish the previous lesson first"}</span>
                     </span>
                   </button>
                 </li>
               );
             })}
             {game.path.assignment.capstone && (
-              <li>
+              <li className="path-capstone">
                 <article className="card">
-                  <h2>Unit {CAPSTONE.number}. {CAPSTONE.title}</h2>
+                  <p className="eyebrow">{String(CAPSTONE.number).padStart(2, "0")} / Capstone</p>
+                  <h2>{CAPSTONE.title}</h2>
                   <p>{CAPSTONE.goal}</p>
                   {capstoneUnlocked(game) ? (
                     <button type="button" className="btn primary" onClick={onCapstone}>Start the capstone</button>
@@ -133,9 +131,9 @@ function Lesson({
   const unit = unitById(unitId);
   if (!unit) return null;
   return (
-    <article data-testid="category-lesson">
+    <article className="card lesson-sheet" data-testid="category-lesson">
       <button type="button" className="btn ghost small" onClick={onBack}>All categories</button>
-      <p className="kicker">Unit {unit.number} · {unit.activity}</p>
+      <p className="eyebrow">{String(unit.number).padStart(2, "0")} / {unit.activity}</p>
       <h2>{unit.title}</h2>
       <p><strong>Goal.</strong> {unit.goal}</p>
       {unit.lesson.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
