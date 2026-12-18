@@ -8,6 +8,7 @@ import { LOCAL_SAVE_KEY, exportSave, importSave } from "./sim/save";
 import { reduce } from "./sim/game";
 import { categoriesComplete } from "./learn/progress";
 import { shouldCountActive } from "./learn/timing";
+import { readLocationEntry } from "./teacher/classroomLink";
 import type { GameState } from "./sim/types";
 
 function readLocal(): GameState | null {
@@ -28,24 +29,45 @@ function destination(state: GameState): "path" | "play" {
   return "path";
 }
 
+function saveMatchesClass(state: GameState | null, classCode: string): boolean {
+  if (!state) return false;
+  if (!classCode) return true;
+  return state.profile.seed.toUpperCase() === classCode;
+}
+
+function writeEntry(kind: "home" | "teacher" | "class", classCode = "") {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("class");
+  url.searchParams.delete("teacher");
+  url.hash = "";
+  if (kind === "teacher") url.searchParams.set("teacher", "1");
+  if (kind === "class" && classCode) url.searchParams.set("class", classCode);
+  const next = `${url.pathname}${url.search}`;
+  if (`${window.location.pathname}${window.location.search}` !== next) window.history.pushState({}, "", next);
+}
+
 export default function App() {
+  const initialEntry = readLocationEntry(typeof window === "undefined" ? "" : window.location.search);
   const [game, setGame] = useState<GameState | null>(null);
-  const [screen, setScreen] = useState<"overview" | "setup" | "path" | "play" | "teacher">("overview");
-  const [teacherFrom, setTeacherFrom] = useState<"overview" | "setup" | "path" | "play">("overview");
+  const [classCode, setClassCode] = useState(initialEntry.kind === "class" ? initialEntry.code : "");
+  const [screen, setScreen] = useState<"overview" | "setup" | "path" | "play" | "teacher">(
+    initialEntry.kind === "teacher" ? "teacher" : initialEntry.kind === "class" ? "setup" : "overview",
+  );
+  const [teacherFrom, setTeacherFrom] = useState<"overview" | "setup" | "path" | "play">(initialEntry.kind === "class" ? "setup" : "overview");
   const [studyArea, setStudyArea] = useState("path");
   const [hasSave, setHasSave] = useState(false);
   const lastInput = useRef(Date.now());
 
   useEffect(() => {
     const saved = readLocal();
-    setHasSave(Boolean(saved));
-  }, []);
+    setHasSave(saveMatchesClass(saved, classCode));
+  }, [classCode]);
 
   useEffect(() => {
     if (!game) return;
     localStorage.setItem(LOCAL_SAVE_KEY, exportSave(game));
-    setHasSave(true);
-  }, [game]);
+    setHasSave(saveMatchesClass(game, classCode));
+  }, [game, classCode]);
 
   useEffect(() => {
     const mark = () => {
@@ -79,7 +101,7 @@ export default function App() {
 
   function resume() {
     const saved = readLocal();
-    if (!saved) return;
+    if (!saved || !saveMatchesClass(saved, classCode)) return;
     openLearner(saved);
   }
 
@@ -101,15 +123,31 @@ export default function App() {
 
   function openTeacher(from: "overview" | "setup" | "path" | "play") {
     setTeacherFrom(from);
+    writeEntry("teacher");
     setScreen("teacher");
   }
 
-  const backTarget = teacherFrom === "overview" ? "overview" : teacherFrom !== "setup" && game ? teacherFrom : "setup";
+  function openStudent(code: string) {
+    setClassCode(code);
+    setTeacherFrom("setup");
+    writeEntry("class", code);
+    setScreen("setup");
+  }
+
+  function leaveTeacher() {
+    const target = teacherFrom === "overview" ? "overview" : teacherFrom !== "setup" && game ? teacherFrom : classCode ? "setup" : "setup";
+    if (target === "overview") {
+      setClassCode("");
+      writeEntry("home");
+    } else if (classCode) writeEntry("class", classCode);
+    else writeEntry("home");
+    setScreen(target === "overview" ? "overview" : target);
+  }
 
   return (
     <Boundary>
       {screen === "teacher" ? (
-        <TeacherView onBack={() => setScreen(backTarget)} />
+        <TeacherView onBack={leaveTeacher} onOpenStudent={openStudent} />
       ) : screen === "path" && game ? (
         <PathScreen
           game={game}
@@ -124,6 +162,7 @@ export default function App() {
       ) : screen === "setup" ? (
         <SetupWizard
           hasSave={hasSave}
+          classCode={classCode}
           onStart={openLearner}
           onResume={resume}
           onImport={importCode}

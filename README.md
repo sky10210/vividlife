@@ -38,12 +38,12 @@ Use a fictional first name. Do not type a Social Security number, a real bank lo
 - A learning path for Units 1–13, then Unit 14, the 12-month year, as the capstone. A teacher can assign one category, a sequence, or the capstone alone, and can pick a 15–20 minute mini-lesson, a 45-minute lesson, a 90-minute block, or the extended simulation.
 - Each category has a goal, a short lesson, a worked example, plain-language terms, a calculator tied to the same money engine, and a two-attempt checkpoint. Budgeting and inflation, transportation, consumer protection, and subscriptions now have scored checkpoints.
 - Active time: start, end, and seconds while the tab is visible and the page was used within the last 2 minutes. Hidden tabs and longer pauses are left out. Category time and capstone time are stored separately.
-- A local Teacher view: paste `VL1.` save codes or load a fictional demo class, review checkpoint mastery and duration, export a CSV gradebook, share a classroom seed, and open the checkpoint answer key. It does not rank learners by wealth and it does not upload anything. Demo-class durations are labeled demo sample times. Start and finish times are a local date and time.
+- A short Teacher screen. The teacher enters the teacher access code and gets one class link plus a QR code. Students who open that link, or scan the code, start the student lesson for that class. The link is a `class` query on the same static page, so it works without a server. The screen also keeps the classroom timer and local results: paste `VL1.` save codes or load a fictional demo class, then review checkpoint mastery and duration. It does not rank learners by wealth and it does not upload anything. Answer key, standards, and assignment options sit behind More class tools. Demo-class durations are labeled demo sample times. Start and finish times are a local date and time.
 - The certificate shows one local date and time for the start and the finish. It does not print a raw timestamp, and it does not carry the placeholder-offers label.
 - A landscape US Letter certificate PDF and a financial health report PDF. The certificate uses the VividLessons mark and is meant to be uploaded to an LMS or a drop box.
 - A teacher PowerPoint at `teacher-resources/VL-LIFE-001-teacher-companion.pptx`. It is not the Drive file named `VL-LIFE-001-companion-v0.1.pptx`. Instructional slides carry a learning objective and a plain-language national standards footer. The student-access slide has a sample QR code to replace from Teacher view.
-- The opening screen is the module overview: the 13 categories, the capstone, a getting-started list, and a preview button. Checkout is not available.
-- Teacher view remembers a teacher name, optional school, class block, seed, and pace in this browser only. It also shows an adjustable classroom timer and a QR code for the current link plus an optional `seed` query.
+- The opening screen is the module overview: a short path in three steps, the 13 categories, the capstone, and a preview button. Checkout is not available. A `?class=` link skips that overview and opens the student lesson for that class.
+- The teacher screen can remember a teacher name, optional school, class block, seed, and pace in this browser only, inside More class tools. The class QR code points at `?class=` plus a short code stored in this browser. That code is not the classroom password.
 - Checking, high-yield savings with named buckets, and an optional learning card. Balances are the sum of the ledger in integer cents.
 - An educational credit score estimate with the factor weights on screen. It is not a FICO® score or a VantageScore®.
 - Auto-save in `localStorage` (`vividlife.vl1`) and a portable save code that starts with `VL1.`.
@@ -89,7 +89,7 @@ src/styles/     VividLessons tokens
 teacher-resources/  teacher PowerPoint and a sample certificate PDF
 ```
 
-Brand tokens: deep navy `#0D1B2A`, vivid blue `#2563EB`, button blue `#1D4ED8`, cyan `#22D3EE`, emerald `#10B981` with text green `#047857`, surfaces `#EFF5FC` / `#FFFFFF` / `#DBEAFE`. Poppins for headings, Inter for body and figures. Self-hosted from Fontsource (SIL Open Font License).
+Brand tokens: deep navy `#0D1B2A`, vivid blue `#2563EB`, button blue `#1D4ED8`, cyan `#22D3EE`, emerald `#10B981` with text green `#047857`, background `#F8FAFC`, text `#102033`. Poppins throughout, self-hosted from Fontsource (SIL Open Font License). The page layout follows the owner’s portfolio card grid: a centered column, a rounded navy header, and two-column lesson cards that stack on a narrow screen.
 
 ## Tests
 
@@ -122,6 +122,6 @@ Drop verified Workbook v0.4 offers into `src/data/jobOffers.ts` when they are av
 
 ## Still not in this build
 
-Accounts, a server-side class roster, Firebase, Stripe, and deployment. The teacher tools read save codes on this device only. The checkpoint answer key is hidden on student screens. In the production build it sits inside the encrypted lesson file, which opens with the shared classroom password. There is no separate teacher login. The password is a short shared classroom password: it keeps the built files from being read as plain text, and it will not stop someone who already knows it or who can read this repository. `npm run dev` does not encrypt the source. Do not enter live payment details. There are none to enter.
+Accounts, a server-side class roster, Firebase, Stripe, and deployment. The teacher tools read save codes on this device only. The checkpoint answer key is hidden on student screens and sits behind the teacher access code. In the production build the lesson file is encrypted and opens with the shared classroom password. That password is not printed on the class QR code. A class link is the student entry after the password: it does not replace the seal. The password keeps the built files from being read as plain text, and it will not stop someone who already knows it or who can read this repository. `npm run dev` does not encrypt the source. Do not enter live payment details. There are none to enter.
 
 If a production build reports that the verifier does not match, run `node scripts/run-bundled.mjs write-verifier-entry.ts` and keep the generated `src/gate/verifier.ts`. Do not write the classroom password into student handouts, the page, or commit messages.

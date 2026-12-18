@@ -20,7 +20,7 @@ import { createGame } from "../sim/game";
 import { readTeacherProfile } from "../teacher/profile";
 import type { Assignment, Choices, GameState, Mode, PaceId } from "../sim/types";
 import { bpsPercent, modeLabel } from "./format";
-import { BrandLockup } from "./BrandLockup";
+import { SiteHeader } from "./SiteHeader";
 import { Money } from "./shared";
 
 const STEPS = ["Welcome", "Learner", "Assignment", "Job offer", "Housing", "Transportation", "Banking", "Insurance", "Goals", "Review"];
@@ -79,14 +79,14 @@ const EMPTY: Draft = {
   assignmentCode: formatAssignment(defaultAssignment()),
 };
 
-function initialDraft(): Draft {
-  const teacher = readTeacherProfile();
+function initialDraft(classCode?: string): Draft {
+  const teacher = classCode ? null : readTeacherProfile();
   const pace = teacher?.pace ?? EMPTY.pace;
   const assignment = { unitIds: EMPTY.unitIds, capstone: EMPTY.capstone, pace };
   return {
     ...EMPTY,
-    classBlock: teacher?.classBlock ?? "",
-    seed: teacher?.seed ?? "",
+    classBlock: classCode || teacher?.classBlock || "",
+    seed: classCode || teacher?.seed || "",
     pace,
     assignmentCode: formatAssignment(assignment),
   };
@@ -165,19 +165,21 @@ function centsField(raw: string): number | null {
 
 export function SetupWizard({
   hasSave,
+  classCode = "",
   onStart,
   onResume,
   onImport,
   onTeacher,
 }: {
   hasSave: boolean;
+  classCode?: string;
   onStart: (state: GameState) => void;
   onResume: () => void;
   onImport: (code: string) => string | null;
   onTeacher: () => void;
 }) {
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [draft, setDraft] = useState<Draft>(() => initialDraft(classCode));
   const [error, setError] = useState<string | null>(null);
   const [importCode, setImportCode] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
@@ -290,24 +292,22 @@ export function SetupWizard({
 
   return (
     <>
-      <header className="hero">
-        <div className="hero-inner">
-          <BrandLockup tone="on-light" />
-          <p className="kicker">{PRODUCT.brand} · {PRODUCT.sku}</p>
-          <h1>VividLife</h1>
-          <p className="lede">{PRODUCT.subtitle}</p>
-          <p>
-            A fictional 12-month year. Paychecks, bills, a savings account, and a learning card all post to one ledger.
-            Your grade is checkpoint mastery, not how much fictional money you finish with.
-          </p>
-          <div className="actions">
-            <button type="button" className="btn ghost" onClick={onTeacher}>
-              Teacher view
-            </button>
-          </div>
-        </div>
-      </header>
+      <a className="skip" href="#main">Skip to content</a>
+      <SiteHeader product="VividLife">
+        <button type="button" className="btn ghost small" onClick={onTeacher}>Teacher access</button>
+      </SiteHeader>
       <main className="page" id="main">
+        <header className="hero hero-compact">
+          <p className="kicker">{PRODUCT.brand} · {PRODUCT.sku}</p>
+          <h1>{classCode ? `Class ${classCode}` : "VividLife"}</h1>
+          <p>
+            Work the categories first. The 12-month simulation, the report, and the certificate come after those lessons.
+            The grade is checkpoint mastery, not how much fictional money you finish with.
+          </p>
+          {classCode && (
+            <p className="callout good" data-testid="class-entry">This link opened the student lesson for class {classCode}.</p>
+          )}
+        </header>
         <div className="setup-grid">
           <nav aria-label="Setup steps">
             <ol className="steps">
@@ -339,9 +339,10 @@ export function SetupWizard({
                   setImportError(message);
                 }}
                 onTeacher={onTeacher}
+                classCode={classCode}
               />
             )}
-            {step === 1 && <Learner draft={draft} patch={patch} />}
+            {step === 1 && <Learner draft={draft} patch={patch} classCode={classCode} />}
             {step === 2 && <AssignmentStep draft={draft} patch={patch} />}
             {step === 3 && <Jobs selected={draft.jobId} onSelect={(jobId) => patch({ jobId })} />}
             {step === 4 && <Housing selected={draft.housingId} onSelect={(housingId) => patch({ housingId })} />}
@@ -389,6 +390,7 @@ function Welcome({
   importError,
   onImport,
   onTeacher,
+  classCode,
 }: {
   mode: Mode;
   onMode: (mode: Mode) => void;
@@ -399,6 +401,7 @@ function Welcome({
   importError: string | null;
   onImport: () => void;
   onTeacher: () => void;
+  classCode: string;
 }) {
   return (
     <>
@@ -409,11 +412,13 @@ function Welcome({
         Use a fictional first name. Do not enter a Social Security number, a real bank login, or another person’s information.
         This activity stays in your browser. Nothing you type is sent to a server.
       </p>
-      <p>
-        <button type="button" className="btn ghost" onClick={onTeacher}>
-          Open teacher view
-        </button>
-      </p>
+      {classCode ? (
+        <p className="muted">Your teacher’s link brought you here. Use a fictional name, then start with the first category.</p>
+      ) : (
+        <p>
+          <button type="button" className="btn ghost" onClick={onTeacher}>Teacher access</button>
+        </p>
+      )}
       <fieldset>
         <legend>Learning mode</legend>
         <div className="choice-grid">
@@ -457,7 +462,7 @@ function ModeOption({ id, mode, onMode, title, detail }: { id: Mode; mode: Mode;
   );
 }
 
-function Learner({ draft, patch }: { draft: Draft; patch: (partial: Partial<Draft>) => void }) {
+function Learner({ draft, patch, classCode }: { draft: Draft; patch: (partial: Partial<Draft>) => void; classCode: string }) {
   return (
     <>
       <p>The class block is a period or section name your teacher gave you, such as “Block 3” or “Period 2”. It prints on the certificate.</p>
@@ -477,9 +482,19 @@ function Learner({ draft, patch }: { draft: Draft; patch: (partial: Partial<Draf
       </label>
       <label className="field">
         <span>Replay seed (optional)</span>
-        <input value={draft.seed} onChange={(event) => patch({ seed: event.target.value })} maxLength={40} placeholder="Leave blank to generate one" />
+        <input
+          value={draft.seed}
+          onChange={(event) => patch({ seed: event.target.value })}
+          maxLength={40}
+          placeholder="Leave blank to generate one"
+          readOnly={Boolean(classCode)}
+        />
       </label>
-      <p className="muted">The same seed replays the same events. A different seed can change which months are quiet. Mode does not change the events.</p>
+      <p className="muted">
+        {classCode
+          ? "This class link sets the shared event order. Keep this seed so the class sees the same events."
+          : "The same seed replays the same events. A different seed can change which months are quiet. Mode does not change the events."}
+      </p>
       <p>Selected mode: <strong>{modeLabel(draft.mode)}</strong>. You can change it from the welcome step.</p>
     </>
   );

@@ -9,6 +9,8 @@ import { PlayScreen } from "./PlayScreen";
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  window.history.pushState({}, "", "/");
 });
 
 describe("setup screen", () => {
@@ -20,6 +22,18 @@ describe("setup screen", () => {
     expect(screen.getAllByRole("button", { name: "Preview this module" }).every((button) => !button.hasAttribute("disabled"))).toBe(true);
     expect(screen.getByRole("button", { name: "Checkout is not available" })).toBeDisabled();
     expect(screen.getByText("Example / Placeholder Offers.")).toBeInTheDocument();
+  });
+});
+
+describe("class link", () => {
+  it("opens the student lesson for that class and skips the teacher screen", () => {
+    window.history.pushState({}, "", "/?class=PERIOD2");
+    render(<App />);
+    expect(screen.getByTestId("class-entry")).toHaveTextContent("PERIOD2");
+    expect(screen.getByRole("heading", { level: 1, name: "Class PERIOD2" })).toBeInTheDocument();
+    expect(screen.queryByTestId("teacher-view")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "The modules" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "For teachers" })).not.toBeInTheDocument();
   });
 });
 
